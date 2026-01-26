@@ -1,0 +1,275 @@
+ReLife – Zusammenfassung pro Datei (Deutsch, Fließtext)
+
+Diese Dokumentation enthält für jede relevante Datei einen zusammenhängenden Text. Die vom
+Nutzer genannten Dateien sind am ausführlichsten beschrieben. Fachbegriffe bleiben stehen, damit
+die technischen Zusammenhänge klar bleiben.
+
+ORDNER: .
+
+DATEI: PROJECT_OVERVIEW_DE.txt
+Diese Textdatei enthält Begleitinformationen zum Projekt. Sie enthält beschreibende
+Informationen für die Dokumentation.
+
+DATEI: README.md
+Diese Markdown‑Datei dokumentiert das Projekt in kurzer, lesbarer Form. Sie dient als schnelle
+Orientierung für Leserinnen und Leser.
+
+DATEI: diplom.txt
+Diese Textdatei enthält Begleitinformationen zum Projekt. Sie enthält beschreibende
+Informationen für die Dokumentation.
+
+ORDNER: ReLife
+
+DATEI: ReLife/AppState.swift
+AppState ist das Herz der Logik. Er verwaltet die aktuellen Samples, den Verbindungsstatus, den
+Ladezustand und die Darstellungseinstellungen. Beim Binden an den SampleStore werden eingehende
+ReLifeSamples in UI‑Samples umgerechnet und zeitlich in die Gegenwart verschoben, damit Charts
+frisch wirken. Die Datei generiert Demo‑Daten, berechnet den ReLife‑Score und erstellt die
+Text‑Insights. Ohne AppState gäbe es weder konsistente Daten noch den Score.
+
+DATEI: ReLife/BluetoothManager.swift
+BluetoothManager kapselt die gesamte BLE‑Kommunikation. Er startet Scans, verbindet sich mit dem
+ReLife_M1, entdeckt Services und subscribed auf Notify. Eingehende Daten werden in einem
+Parser‑Queue verarbeitet und als Samples an den SampleStore weitergegeben. Fehler werden als
+Strings bereitgestellt, damit die UI klare Hinweise anzeigen kann. Diese Datei macht die
+Hardware‑Daten für die App nutzbar.
+
+DATEI: ReLife/ContentView.swift
+ContentView ist der Tab‑Container für Today, Trends, Leafy und Settings. Er nutzt
+NavigationStack und sorgt für konsistente Navigation in allen Tabs.
+
+DATEI: ReLife/ReLifeApp.swift
+ReLifeApp ist der App‑Entry. Hier werden AppState, SampleStore und BLE‑Manager verdrahtet, und
+es wird entschieden, ob der Nutzer im Connection‑Flow oder im Dashboard landet. Zusätzlich
+werden Benachrichtigungen und Actions verwaltet.
+
+DATEI: ReLife/ReLifeNotificationManager.swift
+ReLifeNotificationManager sorgt für lokale Hinweise zum Verbindungsstatus, falls die App nicht
+aktiv ist. Die Notification bietet Actions, die direkt den Scanner oder den Today‑Tab öffnen.
+Das schafft Transparenz für den Nutzer.
+
+DATEI: ReLife/ReLifeSample.swift
+ReLifeSample beschreibt das Datenformat der Firmware‑Samples. Neben den Rohwerten enthält es
+Helper, um Daten für die UI umzuwandeln und Sonderfälle wie Steps=123 zu normalisieren. So wird
+aus Firmware‑Daten ein UI‑verträglicher Wert.
+
+DATEI: ReLife/SampleStore.swift
+SampleStore ist die Persistenz‑Schicht für Sensordaten. Er schreibt Samples in eine JSON‑Datei,
+lädt sie beim Start und publiziert sie via Combine. Bei Live‑Daten wird der Store zurückgesetzt,
+damit alte Werte nicht mit neuen Sessions vermischt werden. Das sorgt für klare Daten und eine
+stabile UI.
+
+DATEI: ReLife/TLVParser.swift
+TLVParser zerlegt BLE‑Pakete in einzelne Samples und wandelt rohe Bytes in lesbare Werte um. Er
+erkennt unvollständige oder unbekannte TLV‑Typen und bricht sauber ab, ohne die App zu crashen.
+Damit ist er die Schutzschicht zwischen unsicheren Rohdaten und der App‑Logik.
+
+DATEI: ReLife/TrendProcessor.swift
+TrendProcessor reduziert Rohdaten auf eine sinnvolle Anzahl von Punkten. Er bucketed, glättet
+und filtert Ausreißer und macht damit die Charts lesbar. Ohne diese Verarbeitung wären lange
+Zeiträume zu unruhig und zu langsam.
+
+ORDNER: ReLife.xcodeproj
+
+DATEI: ReLife.xcodeproj/project.pbxproj
+Diese Xcode‑Projektdatei beschreibt Targets, Build‑Settings und Dateireferenzen. Sie ist für die
+Entwicklungsumgebung wichtig, aber nicht für die Runtime‑Logik.
+
+ORDNER: ReLife.xcodeproj/project.xcworkspace
+
+DATEI: ReLife.xcodeproj/project.xcworkspace/contents.xcworkspacedata
+Diese Workspace‑Datei verbindet das Projekt mit der Xcode‑Umgebung. Sie ist für die
+Entwicklungsumgebung wichtig, aber nicht für die Runtime‑Logik.
+
+ORDNER: ReLife.xcodeproj/xcshareddata/xcschemes
+
+DATEI: ReLife.xcodeproj/xcshareddata/xcschemes/ReLife.xcscheme
+Diese Scheme‑Datei steuert Build, Run und Test in Xcode. Sie ist für die Entwicklungsumgebung
+wichtig, aber nicht für die Runtime‑Logik.
+
+ORDNER: ReLife/Assets.xcassets
+
+DATEI: ReLife/Assets.xcassets/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+ORDNER: ReLife/Assets.xcassets/AccentColor.colorset
+
+DATEI: ReLife/Assets.xcassets/AccentColor.colorset/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+ORDNER: ReLife/Assets.xcassets/AppIcon.appiconset
+
+DATEI: ReLife/Assets.xcassets/AppIcon.appiconset/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+DATEI: ReLife/Assets.xcassets/AppIcon.appiconset/ReLife_Logo.png
+Diese Bilddatei ist ein App‑Asset und wird im UI angezeigt. Sie ist ein visuelles Asset und
+beeinflusst das UI‑Erscheinungsbild.
+
+ORDNER: ReLife/Assets.xcassets/BrandPrimary.colorset
+
+DATEI: ReLife/Assets.xcassets/BrandPrimary.colorset/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+ORDNER: ReLife/Assets.xcassets/BrandSecondary.colorset
+
+DATEI: ReLife/Assets.xcassets/BrandSecondary.colorset/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+ORDNER: ReLife/Assets.xcassets/CardBG.colorset
+
+DATEI: ReLife/Assets.xcassets/CardBG.colorset/Contents.json
+Diese JSON‑Datei beschreibt Ressourcen oder Konfigurationen, die die App beim Build nutzt. Sie
+wird von Xcode und der App zur Ressourcenverwaltung genutzt.
+
+ORDNER: ReLife/Leafy
+
+DATEI: ReLife/Leafy/KeyboardResponder.swift
+KeyboardResponder ist eine kleine, aber wichtige Hilfsklasse für den Leafy‑Chat. Sie lauscht auf
+iOS‑Keyboard‑Events und misst die aktuelle Tastaturhöhe. Sobald die Tastatur erscheint oder
+verschwindet, wird die Höhe animiert aktualisiert und als @Published Wert in die View
+weitergegeben. Dadurch kann LeafyView die ScrollView so anpassen, dass die letzte Nachricht
+nicht vom Keyboard überdeckt wird. Das wirkt im Alltag sehr „smooth“ und verhindert, dass Nutzer
+den Verlauf manuell nach oben schieben müssen.
+
+DATEI: ReLife/Leafy/LeafyAIService.swift
+LeafyAIService liefert die kurzen, empathischen Antworten im Chat. Wenn ein OpenAI‑API‑Key
+vorhanden ist, wird ein Chat‑Completion‑Request abgesetzt, in dem System‑ und User‑Prompt
+zusammengebaut werden. Der System‑Prompt definiert Ton, Länge und Sicherheitsgrenzen, damit
+Leafy keine Diagnosen stellt und bei sensiblen Themen vorsichtig reagiert. Fehlt der API‑Key,
+nutzt die Datei einen lokalen Fallback, der einfache Tipps und ruhige Rückfragen generiert. So
+bleibt Leafy auch offline funktionsfähig und die App kann jederzeit Demo‑Antworten liefern.
+
+DATEI: ReLife/Leafy/LeafyArchiveService.swift
+LeafyArchiveService ist für das lokale Speichern der Chat‑Verläufe zuständig. Die Messages
+werden als JSON im Dokumentenordner abgelegt, pro Tag eine Datei im Format Leafy_YYYY-MM-
+DD.json. Beim Öffnen des Archivs werden die vorhandenen Dateien gelesen, zu Datumswerten geparst
+und als Liste für die UI aufbereitet. Die Service‑Methoden decken Speichern, Laden, Auflisten
+und Löschen ab. Damit ist der Chatverlauf auch nach einem App‑Neustart wieder verfügbar und der
+Nutzer kann in frühere Tage zurückspringen.
+
+DATEI: ReLife/Leafy/LeafyCoachService.swift
+LeafyCoachService dient einer längeren, zusammenhängenden Analyse, die weniger wie Chat wirkt
+und mehr wie ein Coach‑Report. Er erstellt einen OpenAI‑Request mit einem speziellen
+System‑Prompt, der längere, aber strukturierte Antworten erzwingt. Das Ergebnis wird als
+LeafyCacheItem in UserDefaults gespeichert, damit die letzte Analyse auch offline angezeigt
+werden kann. Gleichzeitig liefert der Service klare Fehlerfälle für fehlenden Key,
+Offline‑Status, Timeouts oder API‑Fehler. Dadurch bleibt die UX stabil und nachvollziehbar.
+
+DATEI: ReLife/Leafy/LeafyDataBuilder.swift
+LeafyDataBuilder sammelt und verdichtet die Sensordaten für den Coach. Er gruppiert Samples
+tageweise, berechnet Min/Avg/Max für Puls, SpO2 und Hauttemperatur, erkennt auffällige
+Ereignisse und erstellt Trends über mehrere Tage. Aus diesen Daten wird ein JSON‑Payload
+erzeugt, der die Grundlage für die Leafy‑Antworten bildet. Gleichzeitig entstehen lesbare
+Summary‑Texte, die im Chat als Kontext dienen. Diese Datei ist der Kern der „Intelligenz“ hinter
+den Leafy‑Antworten, weil sie rohe Messwerte in brauchbare Signale übersetzt.
+
+DATEI: ReLife/Leafy/LeafyModels.swift
+LeafyModels.swift definiert die wichtigsten Datenstrukturen für den Chat. LeafyMessage
+beschreibt einzelne Nachrichten mit Text, Absender und Zeitstempel. LeafyContext aggregiert die
+letzten Chat‑Nachrichten und die Gesundheitsdaten, damit LeafyAIService und CoachService einen
+vernünftigen Kontext erhalten. Außerdem wird hier der Notification‑Name für das Löschen des
+heutigen Chats definiert. Diese Datei sorgt somit für klare, wiederverwendbare Modelle im
+Leafy‑Modul.
+
+DATEI: ReLife/Leafy/LeafySecrets.swift
+LeafySecrets ist ein bewusst minimalistischer Platzhalter für den OpenAI‑API‑Key. Im Repo bleibt
+der Key leer, damit keine sensiblen Daten committet werden. Die App kann den Key alternativ aus
+der Umgebung oder aus UserDefaults laden. Damit wird die lokale Entwicklung ermöglicht, ohne
+Sicherheitsrisiken im Code.
+
+DATEI: ReLife/Leafy/LeafyViewModel.swift
+Diese Datei enthält Swift‑Code und erfüllt eine klar abgegrenzte Aufgabe im Projekt. Sie trägt
+zur UI, Logik oder Datenverarbeitung bei, je nach Position im Ordner.
+
+ORDNER: ReLife/Views
+
+DATEI: ReLife/Views/ConnectScreen.swift
+ConnectScreen ist ein einfacher Demo‑Connect‑Screen mit einem „Verbinden“‑Button und einem
+Informations‑Sheet. Er ist im aktuellen Flow nicht aktiv, kann aber als alternative
+Einstiegssicht genutzt werden.
+
+DATEI: ReLife/Views/ConnectionView.swift
+ConnectionView führt den Nutzer in die BLE‑Verbindung. Sie erklärt, wie das ReLife‑Board
+eingeschaltet werden muss, zeigt Scan‑Status und Fehlertexte und bietet einen Skip‑Flow, falls
+keine Verbindung möglich ist. Die View reagiert auf Statusänderungen des BluetoothManagers und
+setzt den AppState entsprechend. Damit wird der Einstieg in die App klar und nachvollziehbar
+gestaltet.
+
+ORDNER: ReLife/Views/Components
+
+DATEI: ReLife/Views/Components/ActivityView.swift
+ActivityView ist ein Wrapper für das iOS Share‑Sheet und wird für den CSV‑Export genutzt.
+
+DATEI: ReLife/Views/Components/Buttons.swift
+Buttons.swift liefert wiederverwendbare Primary und Secondary Buttons mit Haptik. Damit bleibt
+die Interaktion in der ganzen App konsistent.
+
+DATEI: ReLife/Views/Components/MetricCardView.swift
+MetricCardView ist eine kompakte Kennzahlenkarte mit Icon, Wert und Sparkline. Sie wird im
+Today‑Dashboard für die schnelle Übersicht genutzt.
+
+DATEI: ReLife/Views/Components/MetricChartView.swift
+MetricChartView zeigt ein großes Linien‑Chart mit Auswahl, Crosshair und Floating‑Card. Die View
+liefert Min/Avg/Max im Footer und reagiert auf Zeitfenster‑Wechsel. Dadurch entsteht eine
+interaktive Chart‑Erfahrung.
+
+DATEI: ReLife/Views/Components/StatCard.swift
+StatCard ist eine kleine UI‑Komponente für Min/Avg/Max‑Werte und ähnliche Statistiken.
+
+ORDNER: ReLife/Views/Tabs
+
+DATEI: ReLife/Views/Tabs/LeafyView.swift
+LeafyView ist die komplette Benutzeroberfläche des Coaches. Sie zeigt den Header mit Avatar und
+Titel, den Chatverlauf als Bubble‑Layout und die Eingabeleiste mit Send‑Button. Neue Nachrichten
+triggern automatisches Scrollen, und der Typing‑Indicator signalisiert eine laufende Antwort.
+Zusätzlich wird ein Archiv‑Sheet angeboten, in dem alte Verläufe angezeigt werden. Die View
+verbindet so Design, Interaktion und Logik zu einem echten Chat‑Erlebnis.
+
+DATEI: ReLife/Views/Tabs/SettingsView.swift
+SettingsView bildet den gesamten Einstellungs‑Bereich ab. Neben der Wahl von Darstellungsmodus
+und Temperatureinheit bietet die View Funktionen, um Demo‑Daten neu zu generieren oder alle
+Daten zu löschen. Außerdem gibt es Datenschutz‑Hinweise und einen Hilfe‑Sheet, der den Score und
+Datenschutz erläutert. Ein eigener Bereich erlaubt das Löschen des Leafy‑Chats von heute. Damit
+fungiert diese View als Service‑Center der App und gibt dem Nutzer Transparenz über Daten und
+Funktionsweise.
+
+DATEI: ReLife/Views/Tabs/TodayView.swift
+TodayView ist die Hauptansicht für den Tagesstatus. Sie vereint Score, Balance, aktuelle
+Kennzahlen und eine Insight‑Sektion mit motivierenden Texten. Die View reagiert auf Lade‑ und
+Verbindungszustand und zeigt passende Empty‑States. Über einen Zeitfenster‑Picker kann der
+Nutzer die Charts für 6, 12 oder 24 Stunden anzeigen. Dadurch bietet TodayView sowohl einen
+schnellen Überblick als auch Details zur aktuellen Tageslage.
+
+DATEI: ReLife/Views/Tabs/TrendsView.swift
+TrendsView ist die Analyse‑Ansicht. Der Nutzer kann einzelne Metriken an‑ und ausschalten,
+zwischen separaten Charts und Overlay wechseln und den Zeitraum frei filtern. Die Daten werden
+durch den TrendProcessor gebucketed und geglättet, damit die Charts lesbar bleiben. Zusätzlich
+ermöglicht ein CSV‑Export das Teilen der Rohdaten. So wird TrendsView zum Werkzeug für tieferen
+Einblick in die Vitaldaten.
+
+ORDNER: ReLifeTests
+
+DATEI: ReLifeTests/ReLifeTests.swift
+Diese Datei enthält Swift‑Code und erfüllt eine klar abgegrenzte Aufgabe im Projekt. Sie trägt
+zur UI, Logik oder Datenverarbeitung bei, je nach Position im Ordner.
+
+DATEI: ReLifeTests/TrendProcessorTests.swift
+Diese Datei enthält Swift‑Code und erfüllt eine klar abgegrenzte Aufgabe im Projekt. Sie trägt
+zur UI, Logik oder Datenverarbeitung bei, je nach Position im Ordner.
+
+ORDNER: ReLifeUITests
+
+DATEI: ReLifeUITests/ReLifeUITests.swift
+Diese Datei enthält Swift‑Code und erfüllt eine klar abgegrenzte Aufgabe im Projekt. Sie trägt
+zur UI, Logik oder Datenverarbeitung bei, je nach Position im Ordner.
+
+DATEI: ReLifeUITests/ReLifeUITestsLaunchTests.swift
+Diese Datei enthält Swift‑Code und erfüllt eine klar abgegrenzte Aufgabe im Projekt. Sie trägt
+zur UI, Logik oder Datenverarbeitung bei, je nach Position im Ordner.
+
