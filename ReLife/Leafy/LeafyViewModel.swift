@@ -70,9 +70,12 @@ final class LeafyChatViewModel: ObservableObject {
                 case .success(let reply):
                     let leafy = LeafyMessage(text: reply, isUser: false)
                     self.messages.append(leafy)
-                case .failure:
+                case .failure(let error):
+                    let context = LeafyContext.build(from: self.appState, recentMessages: self.messages)
+                    let offlineDraft = self.aiService.localDraft(for: text, context: context)
+                    let prefix = self.fallbackLead(for: error)
                     let fallback = LeafyMessage(
-                        text: "Ich bekomme gerade keine Verbindung. Versuch es gleich nochmal – ich bleibe hier.",
+                        text: "\(prefix) \(offlineDraft)",
                         isUser: false
                     )
                     self.messages.append(fallback)
@@ -124,33 +127,23 @@ final class LeafyChatViewModel: ObservableObject {
     }
 
     private func makeIntroLine() -> String {
-        let package = LeafyDataBuilder.buildPackage(appState: appState, learningModeEnabled: false)
-        if let last = package.summaries.last {
-            let pulse = Int(last.pulseAvg.rounded())
-            let pulseNote = pulseClassification(pulse)
-            let stepsNote: String
-            if last.steps < 4000 {
-                stepsNote = "Aktivität war eher ruhig."
-            } else if last.steps > 9000 {
-                stepsNote = "Du warst ziemlich aktiv."
-            } else {
-                stepsNote = "Deine Aktivität lag im Mittelfeld."
-            }
-            return "Wie fühlst du dich heute? Dein Ruhepuls lag zuletzt bei \(pulse) bpm, \(pulseNote) \(stepsNote) Wenn es sich anders anfühlt, sag mir kurz, was los ist."
-        }
-        return "Wie geht’s dir heute? Ich habe nur wenige Daten, erzähl mir kurz, wie du dich fühlst."
+        LeafyContext.build(from: appState, recentMessages: []).introLine
     }
 
-    private func pulseClassification(_ pulse: Int) -> String {
-        switch pulse {
-        case ..<60:
-            return "das ist eher niedrig, falls dir schwindlig ist, sag Bescheid."
-        case 60...90:
-            return "das liegt im üblichen Bereich vieler Erwachsener."
-        case 91...100:
-            return "etwas erhöht, das kann von Stress oder wenig Schlaf kommen."
-        default:
-            return "deutlich erhöht; falls du Beschwerden hast, hol dir bitte medizinischen Rat."
+    private func fallbackLead(for error: Error) -> String {
+        if let leafyError = error as? LeafyAIError {
+            switch leafyError {
+            case .temporarilyUnavailable:
+                return "Leafy hängt gerade kurz, deshalb antworte ich dir erstmal direkt hier in der App."
+            case .network:
+                return "Ich komme gerade nicht ins Netz, deshalb antworte ich dir erstmal direkt hier in der App."
+            case .missingAPIKey:
+                return "Der Online-Chat ist gerade nicht eingerichtet, deshalb antworte ich dir erstmal direkt hier in der App."
+            case .invalidResponse, .apiError:
+                return "Der Online-Chat hat gerade nicht sauber geantwortet, deshalb antworte ich dir erstmal direkt hier in der App."
+            }
         }
+
+        return "Der Online-Chat hat gerade nicht sauber geantwortet, deshalb antworte ich dir erstmal direkt hier in der App."
     }
 }

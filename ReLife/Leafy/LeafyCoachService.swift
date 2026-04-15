@@ -16,7 +16,7 @@ enum LeafyCoachError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            return "OpenAI API-Key fehlt."
+            return "Gemini-API-Key fehlt."
         case .offline:
             return "Keine Internetverbindung."
         case .timeout:
@@ -36,10 +36,10 @@ enum LeafyCoachService {
     Formuliere locker, empathisch und klar, ohne Floskeln oder Technik-Talk.
     Keine Markdown-Formatierung, keine Listen, keine Tabellen – nur kurze Absätze mit maximal drei Sätzen, höchstens vier Absätze gesamt.
     Gib konkrete, umsetzbare Tipps, benenne Probleme offen und schließe jede Antwort mit einem ermutigenden Satz.
-    Verwende Emojis nur dezent (🌿). Erwähne niemals, dass du eine KI bist.
+    Erwähne niemals, dass du eine KI bist.
     """
 
-    private static let endpoint = URL(string: "https://api.openai.com/v1/chat/completions")!
+    private static let endpoint = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")!
 
     static func cachedAnalysis() -> LeafyCacheItem? {
         LeafyCache.shared.load()
@@ -53,16 +53,29 @@ enum LeafyCoachService {
         var request = URLRequest(url: endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(apiKey, forHTTPHeaderField: "X-goog-api-key")
 
         let body: [String: Any] = [
-            "model": "gpt-4o-mini",
-            "messages": [
-                ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": payload]
+            "system_instruction": [
+                "parts": [
+                    ["text": systemPrompt]
+                ]
             ],
-            "temperature": 0.8,
-            "max_tokens": 700
+            "contents": [
+                [
+                    "role": "user",
+                    "parts": [
+                        ["text": payload]
+                    ]
+                ]
+            ],
+            "generationConfig": [
+                "temperature": 0.8,
+                "maxOutputTokens": 900,
+                "thinkingConfig": [
+                    "thinkingBudget": 0
+                ]
+            ]
         ]
 
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
@@ -75,15 +88,17 @@ enum LeafyCoachService {
             }
 
             if !(200...299).contains(httpResponse.statusCode) {
-                if let apiError = try? JSONDecoder().decode(OpenAIErrorResponse.self, from: data) {
+                if let apiError = try? JSONDecoder().decode(GeminiErrorResponse.self, from: data) {
                     throw LeafyCoachError.apiError(apiError.error.message)
                 } else {
                     throw LeafyCoachError.invalidResponse
                 }
             }
 
-            let completion = try JSONDecoder().decode(LeafyCompletionResponse.self, from: data)
-            guard let text = completion.choices.first?.message.content else {
+            let completion = try JSONDecoder().decode(GeminiGenerateContentResponse.self, from: data)
+            guard let text = completion.candidates?
+                .compactMap(\.content?.text)
+                .first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
                 throw LeafyCoachError.invalidResponse
             }
 
@@ -101,31 +116,42 @@ enum LeafyCoachService {
     }
 
     private static var apiKey: String? {
-        if let env = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !env.isEmpty {
+        if let env = ProcessInfo.processInfo.environment["GEMINI_API_KEY"], !env.isEmpty {
             return env
         }
-        if let stored = UserDefaults.standard.string(forKey: "LeafyOpenAIKey"), !stored.isEmpty {
+        if let stored = UserDefaults.standard.string(forKey: "LeafyGeminiKey"), !stored.isEmpty {
             return stored
         }
-        return LeafySecrets.openAIKey
+        return LeafySecrets.geminiAPIKey
     }
 }
 
-private struct LeafyCompletionResponse: Decodable {
-    struct Choice: Decodable {
-        struct Message: Decodable {
-            let role: String
-            let content: String
+private struct GeminiGenerateContentResponse: Decodable {
+    struct Candidate: Decodable {
+        struct Content: Decodable {
+            struct Part: Decodable {
+                let text: String?
+            }
+
+            let parts: [Part]?
+
+            var text: String? {
+                parts?.compactMap(\.text).joined(separator: "\n")
+            }
         }
-        let message: Message
+
+        let content: Content?
+        let finishReason: String?
     }
-    let choices: [Choice]
+
+    let candidates: [Candidate]?
 }
 
-private struct OpenAIErrorResponse: Decodable {
+private struct GeminiErrorResponse: Decodable {
     struct APIError: Decodable {
         let message: String
     }
+
     let error: APIError
 }
 

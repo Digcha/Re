@@ -3,22 +3,69 @@ import SwiftUI
 import Combine
 
 // MARK: - Modelle
-// Hält die Messwerte einer Zeile aus den Demo-Daten
+// Hält eine einzelne Messung aus synchronisierten oder lokal gespeicherten Board-Daten
 struct Sample: Identifiable, Hashable {
     let id: String
+    let recordID: UInt32?
     let timestamp: Date
     let hr: Int
     let spo2: Int
     let skinTempC: Double
     let steps: Int
+    let batteryPercent: Int?
+    let flags: UInt8?
 
-    init(timestamp: Date, hr: Int, spo2: Int, skinTempC: Double, steps: Int, id: String? = nil) {
+    init(timestamp: Date,
+         hr: Int,
+         spo2: Int,
+         skinTempC: Double,
+         steps: Int,
+         batteryPercent: Int? = nil,
+         recordID: UInt32? = nil,
+         flags: UInt8? = nil,
+         id: String? = nil) {
         self.timestamp = timestamp
         self.hr = hr
         self.spo2 = spo2
         self.skinTempC = skinTempC
         self.steps = steps
-        self.id = id ?? "\(Int(timestamp.timeIntervalSince1970 * 1000))"
+        self.batteryPercent = batteryPercent
+        self.recordID = recordID
+        self.flags = flags
+        self.id = id ?? recordID.map { "record-\($0)" } ?? "\(Int(timestamp.timeIntervalSince1970 * 1000))"
+    }
+
+    var hasHeartRate: Bool {
+        metricIsValid(flag: ReLifeRecordFlag.heartRateValid, fallback: hr > 0)
+    }
+
+    var hasSpO2: Bool {
+        metricIsValid(flag: ReLifeRecordFlag.spo2Valid, fallback: spo2 > 0)
+    }
+
+    var hasSkinTemp: Bool {
+        metricIsValid(flag: ReLifeRecordFlag.temperatureValid, fallback: skinTempC > 0)
+    }
+
+    var hasSteps: Bool {
+        metricIsValid(flag: ReLifeRecordFlag.stepsValid, fallback: steps > 0)
+    }
+
+    var hasBattery: Bool {
+        metricIsValid(flag: ReLifeRecordFlag.batteryValid, fallback: batteryPercent != nil)
+    }
+
+    var heartRateValue: Int? { hasHeartRate ? hr : nil }
+    var spo2Value: Int? { hasSpO2 ? spo2 : nil }
+    var skinTemperatureValue: Double? { hasSkinTemp ? skinTempC : nil }
+    var stepsValue: Int? { hasSteps ? steps : nil }
+    var batteryValue: Int? { hasBattery ? batteryPercent : nil }
+
+    private func metricIsValid(flag: UInt8, fallback: Bool) -> Bool {
+        guard let flags else {
+            return fallback
+        }
+        return (flags & flag) != 0
     }
 }
 
@@ -106,20 +153,9 @@ final class AppState: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] raw in
                 guard let self else { return }
-                let latestEpoch = Double(raw.last?.timestamp ?? 0)
-                let deltaToNow = Date().timeIntervalSince1970 - latestEpoch
-                let mapped = raw.map { sample in
-                    let shiftedDate = Date(timeIntervalSince1970: Double(sample.timestamp) + deltaToNow)
-                    return Sample(
-                        timestamp: shiftedDate,
-                        hr: Int(sample.hr),
-                        spo2: Int(sample.spo2),
-                        skinTempC: sample.temp,
-                        steps: Int(sample.normalizedSteps),
-                        id: "\(sample.timestamp)"
-                    )
-                }
-                .sorted { $0.timestamp < $1.timestamp }
+                let mapped = raw
+                    .map { $0.toUISample() }
+                    .sorted { $0.timestamp < $1.timestamp }
                 self.samples = mapped
                 self.refreshWellnessInsights()
             }
@@ -322,37 +358,55 @@ private extension AppState {
             return nil
         }
 
-        let avgHr6 = last6h.map { Double($0.hr) }.average()
-        let avgHr24 = last24h.map { Double($0.hr) }.average()
-        let avgSpo2 = last24h.map { Double($0.spo2) }.average()
-        let avgTemp = last24h.map { $0.skinTempC }.average()
+        let hrValues6 = last6h.compactMap { $0.heartRateValue.map(Double.init) }
+        let hrValues24 = last24h.compactMap { $0.heartRateValue.map(Double.init) }
+        let spo2Values24 = last24h.compactMap { $0.spo2Value.map(Double.init) }
+        let tempValues24 = last24h.compactMap(\.skinTemperatureValue)
         let todaySamples = last24h.filter { Calendar.current.isDate($0.timestamp, inSameDayAs: date) }
-        let todaySteps = todaySamples.last?.steps ?? last24h.last?.steps ?? 0
+        let todaySteps = todaySamples.last(where: \.hasSteps)?.stepsValue
+            ?? last24h.last(where: \.hasSteps)?.stepsValue
+            ?? 0
 
         let stepGoal = 10_000.0
+        let avgHr6 = hrValues6.average()
+        let avgHr24 = hrValues24.average()
+        let avgSpo2 = spo2Values24.average()
+        let avgTemp = tempValues24.average()
         let hrDelta = avgHr6 - avgHr24
-        let normalizedSpo2 = normalize(avgSpo2, min: 92, max: 100)
-        let normalizedTemp = (1.0 - abs(avgTemp - 33.5) / 3.0).clamp(to: 0...1)
-        let hrStability = (1.0 - (abs(hrDelta) / 12.0)).clamp(to: 0...1)
-        let stepProgress = min(Double(todaySteps) / stepGoal, 1.2).clamp(to: 0...1)
+        let normalizedSpo2 = spo2Values24.isEmpty ? nil : normalize(avgSpo2, min: 92, max: 100)
+        let normalizedTemp = tempValues24.isEmpty ? nil : (1.0 - abs(avgTemp - 33.5) / 3.0).clamp(to: 0...1)
+        let hrStability = (hrValues6.isEmpty || hrValues24.isEmpty) ? nil : (1.0 - (abs(hrDelta) / 12.0)).clamp(to: 0...1)
+        let stepProgress = last24h.contains(where: \.hasSteps) ? min(Double(todaySteps) / stepGoal, 1.2).clamp(to: 0...1) : nil
 
-        let rawScore = (stepProgress * 40)
-            + (normalizedSpo2 * 25)
-            + (normalizedTemp * 15)
-            + (hrStability * 20)
+        let weightedParts: [(weight: Double, value: Double?)] = [
+            (40, stepProgress),
+            (25, normalizedSpo2),
+            (15, normalizedTemp),
+            (20, hrStability)
+        ]
+        let availableWeight = weightedParts.reduce(0) { partial, entry in
+            partial + (entry.value == nil ? 0 : entry.weight)
+        }
+        guard availableWeight > 0 else {
+            return nil
+        }
 
+        let weightedSum = weightedParts.reduce(0.0) { partial, entry in
+            partial + ((entry.value ?? 0) * entry.weight)
+        }
+        let rawScore = (weightedSum / availableWeight) * 100.0
         let clampedRaw = rawScore.clamp(to: 20...100)
         let finalScore = Int(clampedRaw)
 
-        let relaxedSamples = last24h.filter { $0.hr < 85 }
+        let relaxedSamples = last24h.filter { ($0.heartRateValue ?? 999) < 85 }
         let relaxedCount = relaxedSamples.count
-        let totalCount = max(last24h.count, 1)
+        let totalCount = max(hrValues24.count, 1)
         let relaxedRatio = Double(relaxedCount) / Double(totalCount)
         let centered = (relaxedRatio * 2.0) - 1.0
         let balanceIndexUnclamped = 1.0 - abs(centered)
         let balanceIndex = balanceIndexUnclamped.clamp(to: 0...1)
 
-        let weightedBalance = (balanceIndex * 0.6) + (stepProgress * 0.4)
+        let weightedBalance = (balanceIndex * 0.6) + ((stepProgress ?? 0.4) * 0.4)
         let scaledBalance = weightedBalance * 100.0
         let balanceScore = Int(scaledBalance.clamp(to: 30...95))
 
@@ -366,24 +420,24 @@ private extension AppState {
         }
 
         let highlight: String
-        if stepProgress < 0.3 {
+        if let stepProgress, stepProgress < 0.3 {
             highlight = "Nur wenige Schritte heute – kurze Spaziergänge aktivieren deine Energie."
-        } else if stepProgress > 0.95 {
+        } else if let stepProgress, stepProgress > 0.95 {
             highlight = "Tagesziel erreicht – setze Bonusbewegungen für Extra-Reserven."
-        } else if hrDelta <= -5 {
+        } else if !hrValues6.isEmpty && !hrValues24.isEmpty && hrDelta <= -5 {
             highlight = "Dein Ruhepuls sinkt – Zeichen guter Regeneration."
-        } else if avgSpo2 >= 98 {
+        } else if !spo2Values24.isEmpty && avgSpo2 >= 98 {
             highlight = "Stabile Sauerstoffsättigung."
-        } else if normalizedTemp < 0.55 {
+        } else if let normalizedTemp, normalizedTemp < 0.55 {
             highlight = "Kühlere Hauttemperatur – halte dich warm und trinke genug."
         } else {
             highlight = "Achte auf ruhige Atemphasen."
         }
 
         let trend: String
-        if hrDelta < -3 {
+        if !hrValues6.isEmpty && !hrValues24.isEmpty && hrDelta < -3 {
             trend = "Trend: Puls entspannt sich im Vergleich zu den letzten 24 Stunden."
-        } else if hrDelta > 3 {
+        } else if !hrValues6.isEmpty && !hrValues24.isEmpty && hrDelta > 3 {
             trend = "Trend: Puls ist aktuell höher – plane Micro-Breaks ein."
         } else {
             trend = "Trend: Solide Stabilität, halte deinen Flow."

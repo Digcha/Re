@@ -12,8 +12,15 @@ struct TodayView: View {
     // Messwerte nur für den aktuellen Tag
     private var today: [Sample] { app.samples.forToday() }
     private var latest: Sample? { today.last }
+    private var latestHeartRateSample: Sample? { today.last(where: \.hasHeartRate) }
+    private var latestSpO2Sample: Sample? { today.last(where: \.hasSpO2) }
+    private var latestTempSample: Sample? { today.last(where: \.hasSkinTemp) }
+    private var heartRateSamples: [Sample] { today.filter(\.hasHeartRate) }
+    private var spo2Samples: [Sample] { today.filter(\.hasSpO2) }
+    private var temperatureSamples: [Sample] { today.filter(\.hasSkinTemp) }
+    private var hasStoredHistory: Bool { !app.samples.isEmpty }
     private let stepGoal: Int = 10_000
-    private var todaysSteps: Int { latest?.steps ?? 0 }
+    private var todaysSteps: Int { today.last(where: \.hasSteps)?.stepsValue ?? 0 }
 
     var body: some View {
         ScrollView {
@@ -32,7 +39,7 @@ struct TodayView: View {
                             HStack(spacing: 10) {
                                 ProgressView()
                                     .progressViewStyle(.circular)
-                                Text("Daten werden geladen")
+                                Text(bleManager.syncStatusText)
                                     .font(.subheadline.weight(.semibold))
                             }
                             .padding(.horizontal, 12)
@@ -41,8 +48,8 @@ struct TodayView: View {
                             .clipShape(Capsule(style: .continuous))
                         } else if today.isEmpty {
                             HStack(spacing: 8) {
-                                Image(systemName: "antenna.radiowaves.left.and.right")
-                                Text("Waiting for connect")
+                                Image(systemName: hasStoredHistory ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : "antenna.radiowaves.left.and.right")
+                                Text(hasStoredHistory ? "Keine Daten von heute" : "Waiting for connect")
                                     .font(.subheadline.weight(.semibold))
                             }
                             .foregroundStyle(.secondary)
@@ -89,36 +96,43 @@ struct TodayView: View {
                 }
 
                 if today.isEmpty {
-                    EmptyTodayCard(isLoading: sampleStore.isLoading, isConnected: bleManager.isConnected)
+                    EmptyTodayCard(
+                        isLoading: sampleStore.isLoading,
+                        isConnected: bleManager.isConnected,
+                        hasStoredHistory: hasStoredHistory,
+                        syncStatusText: bleManager.syncStatusText
+                    )
                 } else {
                     LazyVGrid(columns: metricColumns, alignment: .center, spacing: 16) {
                         MetricCardView(
                             title: "Puls aktuell",
-                            value: latest != nil ? "\(latest!.hr)" : "–",
+                            value: latestHeartRateSample?.heartRateValue.map(String.init) ?? "–",
                             unit: "bpm",
                             icon: "heart.fill",
-                            sparklineData: today,
+                            sparklineData: heartRateSamples,
                             color: .rlPrimary
                         )
                         .onTapGesture {}
 
                         MetricCardView(
                             title: "SpO₂",
-                            value: latest != nil ? "\(latest!.spo2)" : "–",
+                            value: latestSpO2Sample?.spo2Value.map(String.init) ?? "–",
                             unit: "%",
                             icon: "aqi.medium",
-                            sparklineData: today,
+                            sparklineData: spo2Samples,
                             color: .rlSecondary
                         )
                         .onTapGesture {}
 
-                        let temp = latest != nil ? (app.temperatureUnit == .celsius ? latest!.skinTempC : latest!.skinTempC * 9/5 + 32) : nil
+                        let temp = latestTempSample?.skinTemperatureValue.map {
+                            app.temperatureUnit == .celsius ? $0 : $0 * 9/5 + 32
+                        }
                         MetricCardView(
                             title: "Hauttemp.",
                             value: temp != nil ? String(format: "%.1f", temp!) : "–",
                             unit: app.temperatureUnit.rawValue,
                             icon: "thermometer.sun",
-                            sparklineData: today,
+                            sparklineData: temperatureSamples,
                             color: .orange
                         )
                         .onTapGesture {}
@@ -155,6 +169,9 @@ struct TodayView: View {
                 }
             }
             .padding()
+        }
+        .refreshable {
+            await bleManager.forceSync()
         }
     }
 }
@@ -369,6 +386,8 @@ private struct LoadingStateView: View {
 private struct EmptyTodayCard: View {
     var isLoading: Bool
     var isConnected: Bool
+    var hasStoredHistory: Bool
+    var syncStatusText: String
 
     var body: some View {
         HStack(spacing: 12) {
@@ -378,9 +397,9 @@ private struct EmptyTodayCard: View {
                 .rotationEffect(isLoading ? .degrees(360) : .degrees(0))
                 .animation(isLoading ? .linear(duration: 1.2).repeatForever(autoreverses: false) : .default, value: isLoading)
             VStack(alignment: .leading, spacing: 4) {
-                Text(isLoading ? "Daten werden geladen …" : (isConnected ? "Warte auf erste Messwerte" : "Waiting for connect"))
+                Text(headline)
                     .font(.headline)
-                Text(isConnected ? "ReLife M1 sendet gleich erste Samples." : "Tippe oben, um dein ReLife M1 zu verbinden.")
+                Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -391,6 +410,26 @@ private struct EmptyTodayCard: View {
         .background(Color.rlCardBG)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+    }
+
+    private var headline: String {
+        if isLoading {
+            return syncStatusText
+        }
+        if hasStoredHistory {
+            return "Keine Messwerte von heute"
+        }
+        return isConnected ? "Warte auf erste Messwerte" : "Waiting for connect"
+    }
+
+    private var subtitle: String {
+        if isLoading {
+            return "Empfang, Parsing und lokales Speichern laufen im Hintergrund."
+        }
+        if hasStoredHistory {
+            return "Deine bisherigen Daten bleiben lokal gespeichert. Im Trends-Tab siehst du den Verlauf."
+        }
+        return isConnected ? "ReLife M1 sendet gleich erste Samples." : "Tippe oben, um dein ReLife M1 zu verbinden."
     }
 }
 

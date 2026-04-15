@@ -61,12 +61,9 @@ final class TrendProcessor {
         let span = end.timeIntervalSince(start)
         guard span > 0 else { return [:] }
 
-        let filtered = samples.filter { $0.timestamp >= start && $0.timestamp <= end }
-        if filtered.isEmpty { return [:] }
-
         var grouped: [TrendMetric: [RawSample]] = [:]
         grouped.reserveCapacity(4)
-        for sample in filtered {
+        for sample in samples {
             grouped[sample.metric, default: []].append(sample)
         }
 
@@ -76,9 +73,13 @@ final class TrendProcessor {
                 continue
             }
             metricSamples.sort { $0.timestamp < $1.timestamp }
+            metricSamples = filterSamples(metricSamples, metric: metric, from: start, to: end, stepsMode: stepsMode)
+            guard !metricSamples.isEmpty else { continue }
+
             if metric == .spo2 {
                 metricSamples = filterSpO2Outliers(metricSamples)
             }
+            guard !metricSamples.isEmpty else { continue }
 
             let useRaw = span <= 6 * 3600 && metricSamples.count <= targetPoints
             let interval = useRaw ? 0 : bucketInterval(for: span, targetPoints: targetPoints)
@@ -90,6 +91,53 @@ final class TrendProcessor {
                 stepsMode: stepsMode
             )
             output[metric] = applySmoothing(metric: metric, buckets: buckets)
+        }
+
+        return output
+    }
+
+    private func filterSamples(
+        _ samples: [RawSample],
+        metric: TrendMetric,
+        from start: Date,
+        to end: Date,
+        stepsMode: StepsAggregationMode
+    ) -> [RawSample] {
+        switch (metric, stepsMode) {
+        case (.steps, .increments):
+            return stepsAsIncrements(samples, from: start, to: end)
+        default:
+            return samples.filter { $0.timestamp >= start && $0.timestamp <= end }
+        }
+    }
+
+    private func stepsAsIncrements(_ samples: [RawSample], from start: Date, to end: Date) -> [RawSample] {
+        guard !samples.isEmpty else { return [] }
+
+        let baseline = samples.last(where: { $0.timestamp < start })
+        let inRange = samples.filter { $0.timestamp >= start && $0.timestamp <= end }
+        guard !inRange.isEmpty else { return [] }
+
+        var output: [RawSample] = []
+        output.reserveCapacity(inRange.count)
+
+        var previousValue = baseline?.value
+        for sample in inRange {
+            let delta: Double
+            if let previousValue {
+                delta = sample.value >= previousValue ? sample.value - previousValue : sample.value
+            } else {
+                delta = 0
+            }
+
+            output.append(
+                RawSample(
+                    timestamp: sample.timestamp,
+                    metric: .steps,
+                    value: max(delta, 0)
+                )
+            )
+            previousValue = sample.value
         }
 
         return output

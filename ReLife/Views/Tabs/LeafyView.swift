@@ -17,7 +17,6 @@ struct LeafyView: View {
 
 struct LeafyChatView: View {
     @ObservedObject var viewModel: LeafyChatViewModel
-    @State private var scrollProxy: ScrollViewProxy?
     @State private var isShowingArchive = false
     @Namespace private var bottomID
     @StateObject private var keyboard = KeyboardResponder()
@@ -36,15 +35,6 @@ struct LeafyChatView: View {
             .padding(.top, 10)
             .padding(.bottom, 8)
             .background(.ultraThinMaterial)
-        }
-        .onChange(of: viewModel.messages.count) { _, _ in
-            scrollToBottom()
-        }
-        .onChange(of: viewModel.isThinking) { _, _ in
-            scrollToBottom()
-        }
-        .onChange(of: keyboard.currentHeight) { _, _ in
-            scrollToBottom()
         }
         .sheet(isPresented: $isShowingArchive) {
             LeafyArchiveListView(
@@ -132,14 +122,26 @@ struct LeafyChatView: View {
                 .padding(.bottom, keyboardAwarePadding)
             }
             .scrollDismissesKeyboard(.immediately)
-            .onAppear { scrollProxy = proxy; scrollToBottom() }
+            .onAppear { scrollToBottom(using: proxy, animated: false) }
+            .onChange(of: viewModel.messages.count) { _, _ in
+                scrollToBottom(using: proxy)
+            }
+            .onChange(of: viewModel.isThinking) { _, _ in
+                scrollToBottom(using: proxy)
+            }
+            .onChange(of: keyboard.currentHeight) { _, _ in
+                scrollToBottom(using: proxy)
+            }
         }
     }
 
-    private func scrollToBottom() {
-        guard let proxy = scrollProxy else { return }
+    private func scrollToBottom(using proxy: ScrollViewProxy, animated: Bool = true) {
         DispatchQueue.main.async {
-            withAnimation(.easeOut(duration: 0.2)) {
+            if animated {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    proxy.scrollTo(bottomID, anchor: .bottom)
+                }
+            } else {
                 proxy.scrollTo(bottomID, anchor: .bottom)
             }
         }
@@ -203,6 +205,8 @@ struct LeafyMessageBubble: View {
             Text(message.text)
                 .font(.body)
                 .foregroundColor(message.isUser ? .white : .white.opacity(0.9))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)

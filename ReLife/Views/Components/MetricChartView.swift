@@ -17,6 +17,10 @@ struct MetricChartView: View {
         samples.inLast(hours: range.hours)
     }
 
+    private var metricSamples: [Sample] {
+        filtered.filter(isMetricValid)
+    }
+
     private var title: String { metric.rawValue }
 
     private let cardWidth: CGFloat = 190
@@ -118,7 +122,7 @@ struct MetricChartView: View {
 
     private var chart: some View {
         Chart {
-            ForEach(filtered) { sample in
+            ForEach(metricSamples) { sample in
                 AreaMark(
                     x: .value("Zeit", sample.timestamp),
                     y: .value("Wert", yValue(for: sample))
@@ -283,13 +287,13 @@ struct MetricChartView: View {
         if let selected = selectedSample {
             return formattedValue(for: selected)
         }
-        guard let latest = filtered.last else { return "—" }
+        guard let latest = metricSamples.last else { return "—" }
         return formattedValue(for: latest)
     }
 
     private var statValues: (min: Double, avg: Double, max: Double)? {
-        guard !filtered.isEmpty else { return nil }
-        let values = filtered.map { yValue(for: $0) }
+        guard !metricSamples.isEmpty else { return nil }
+        let values = metricSamples.map { yValue(for: $0) }
         guard let min = values.min(), let max = values.max() else { return nil }
         let avg = values.reduce(0, +) / Double(values.count)
         return (min, avg, max)
@@ -322,8 +326,8 @@ struct MetricChartView: View {
     }
 
     private func nearestSample(to date: Date) -> Sample? {
-        guard !filtered.isEmpty else { return nil }
-        return filtered.min(by: { lhs, rhs in
+        guard !metricSamples.isEmpty else { return nil }
+        return metricSamples.min(by: { lhs, rhs in
             abs(lhs.timestamp.timeIntervalSince(date)) < abs(rhs.timestamp.timeIntervalSince(date))
         })
     }
@@ -352,6 +356,19 @@ struct MetricChartView: View {
             return temperatureUnit == .celsius ? sample.skinTempC : sample.skinTempC * 9/5 + 32
         case .steps:
             return Double(sample.steps)
+        }
+    }
+
+    private func isMetricValid(_ sample: Sample) -> Bool {
+        switch metric {
+        case .hr, .all:
+            return sample.hasHeartRate
+        case .spo2:
+            return sample.hasSpO2
+        case .skinTemp:
+            return sample.hasSkinTemp
+        case .steps:
+            return sample.hasSteps
         }
     }
 }

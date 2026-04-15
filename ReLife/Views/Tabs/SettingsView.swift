@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
+    @EnvironmentObject var sampleStore: SampleStore
+    @EnvironmentObject var bleManager: BluetoothManager
     @State private var showHelpSheet = false
     private let leafyArchive = LeafyArchiveService()
     @State private var leafyAlert = false
@@ -56,7 +58,26 @@ struct SettingsView: View {
                 }
                 // Transparenter Hinweis zur Offline-Nutzung
                 Section("Datenschutz") {
-                    Text("Offline-Demo, keine echten Verbindungen.")
+                    Text("Alle ReLife-Messdaten bleiben lokal auf diesem iPhone. Keine Cloud, kein Server, keine externe Synchronisation.")
+                }
+                Section("Lokaler Speicher") {
+                    HStack {
+                        Text("Gespeicherte Samples")
+                        Spacer()
+                        Text("\(sampleStore.metadata.totalSamples)")
+                    }
+                    HStack {
+                        Text("Letzte Synchronisierung")
+                        Spacer()
+                        Text(lastSyncText)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Letztes Format")
+                        Spacer()
+                        Text(lastFormatText)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Section {
                     Button {
@@ -85,6 +106,12 @@ struct SettingsView: View {
                         Text(app.isConnected ? "Verbunden" : "Nicht verbunden")
                             .foregroundColor(app.isConnected ? .green : .secondary)
                     }
+                    HStack {
+                        Text("Sync")
+                        Spacer()
+                        Text(bleManager.syncStatusText)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .navigationTitle("Einstellungen")
@@ -102,6 +129,20 @@ struct SettingsView: View {
                 HelpSheetView()
             }
         }
+    }
+
+    private var lastSyncText: String {
+        guard let lastImportedAt = sampleStore.metadata.lastImportedAt else {
+            return "Noch keine"
+        }
+        return lastImportedAt.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private var lastFormatText: String {
+        guard let format = sampleStore.metadata.lastImportedFormat else {
+            return "Unbekannt"
+        }
+        return format.rawValue.replacingOccurrences(of: "_", with: " ")
     }
 }
 
@@ -185,7 +226,7 @@ private struct HelpSheetView: View {
             ])
         case .privacy:
             HelpInfoCard(title: "Datenschutz & Sensoren", rows: [
-                ("Offline-Demo", "Alle Daten in der Testversion bleiben nur auf deinem Gerät."),
+                ("Lokal gespeichert", "Alle ReLife-Daten bleiben nur auf deinem Gerät."),
                 ("Sensorzugriff", "Nur Puls, Schritte, SpO₂ und Hauttemperatur werden verarbeitet."),
                 ("Transparenz", "Du kannst jederzeit Daten löschen oder neue Demo-Tage laden.")
             ])

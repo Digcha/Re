@@ -64,21 +64,24 @@ enum LeafyDataBuilder {
 
         for day in selectedDays {
             guard let entries = grouped[day], !entries.isEmpty else { continue }
-            let hrValues = entries.map { $0.hr }
-            let spo2Values = entries.map { $0.spo2 }
-            let tempValues = entries.map { $0.skinTempC }
+            let orderedEntries = entries.sorted { $0.timestamp < $1.timestamp }
+            let hrValues = orderedEntries.compactMap(\.heartRateValue)
+            let spo2Values = orderedEntries.compactMap(\.spo2Value)
+            let tempValues = orderedEntries.compactMap(\.skinTemperatureValue)
 
             let hrMin = hrValues.min() ?? 0
             let hrMax = hrValues.max() ?? 0
-            let hrAvg = entries.map { Double($0.hr) }.average()
+            let hrAvg = hrValues.map(Double.init).average()
             let spo2Avg = spo2Values.map { Double($0) }.average()
             let skinAvg = tempValues.average()
-            let steps = entries.last?.steps ?? 0
+            let steps = stepDelta(in: orderedEntries)
 
-            let peakSample = entries.max { $0.hr < $1.hr }
+            let peakSample = orderedEntries
+                .filter(\.hasHeartRate)
+                .max { ($0.heartRateValue ?? 0) < ($1.heartRateValue ?? 0) }
             if let sample = peakSample {
                 let formatter = DateFormatter.leafyHourFormatter
-                peakEvents.append("\(formatter.string(from: sample.timestamp)) — \(sample.hr) bpm")
+                peakEvents.append("\(formatter.string(from: sample.timestamp)) — \(sample.heartRateValue ?? 0) bpm")
             }
 
             var events: [String] = []
@@ -87,7 +90,7 @@ enum LeafyDataBuilder {
             } else if hrMax >= 130 {
                 events.append("Hoher Pulspeak (\(hrMax) bpm)")
             }
-            if spo2Values.min() ?? 100 < 94 {
+            if (spo2Values.min() ?? 100) < 94 {
                 events.append("Niedrige SpO₂ Phase")
             }
             if skinAvg >= 34.5 {
@@ -116,7 +119,7 @@ enum LeafyDataBuilder {
                 relifeScore: snapshot.relifeScore,
                 recoveryPhase: snapshot.recoveryPhase,
                 peakTime: peakSample?.timestamp,
-                peakPulse: peakSample?.hr ?? hrMax,
+                peakPulse: peakSample?.heartRateValue ?? hrMax,
                 notableEvents: events
             )
             summaries.append(summary)
@@ -139,6 +142,13 @@ enum LeafyDataBuilder {
             notableEvents: notableEvents,
             poorSleepDays: nil
         )
+    }
+
+    private static func stepDelta(in samples: [Sample]) -> Int {
+        let stepSamples = samples.filter(\.hasSteps)
+        guard let last = stepSamples.last?.stepsValue else { return 0 }
+        guard let first = stepSamples.first?.stepsValue else { return last }
+        return last >= first ? last - first : last
     }
 
     private static func buildTrends(from summaries: [LeafyDailySummary]) -> [LeafyTrendSnapshot] {

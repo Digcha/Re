@@ -36,6 +36,7 @@ final class TrendProcessorTests: XCTestCase {
     func testStepsAggregationModes() {
         let start = Date()
         let samples: [RawSample] = [
+            RawSample(timestamp: start.addingTimeInterval(-60), metric: .steps, value: 5),
             RawSample(timestamp: start.addingTimeInterval(60), metric: .steps, value: 10),
             RawSample(timestamp: start.addingTimeInterval(600), metric: .steps, value: 20),
             RawSample(timestamp: start.addingTimeInterval(3700), metric: .steps, value: 30),
@@ -49,7 +50,7 @@ final class TrendProcessorTests: XCTestCase {
 
         let increments = processor.process(samples: samples, from: start, to: span, targetPoints: 2, stepsMode: .increments)
         let incrementBuckets = increments[.steps] ?? []
-        XCTAssertEqual(incrementBuckets.map { Int($0.mean) }, [30, 70])
+        XCTAssertEqual(incrementBuckets.map { Int($0.mean) }, [15, 20])
     }
 
     func testPointCountDoesNotExceedTarget() {

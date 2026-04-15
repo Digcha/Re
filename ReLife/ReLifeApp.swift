@@ -44,6 +44,7 @@ struct ReLifeApp: App {
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     notificationManager.clearConnectionNotification()
+                    bleManager.appDidBecomeActive()
                 } else {
                     notificationManager.updateConnectionNotification(isConnected: bleManager.isConnected)
                 }
